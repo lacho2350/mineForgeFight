@@ -51,13 +51,14 @@ jobs:
           echo "tag=apk-$branch" >> "$GITHUB_OUTPUT"
           echo "file=mineforgefight-$branch.apk" >> "$GITHUB_OUTPUT"
           echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          # A rising versionCode, so each APK installs as an update over the one before.
-          node -e '
-            const fs = require("fs");
-            const config = JSON.parse(fs.readFileSync("app.json", "utf8"));
-            config.expo.android.versionCode = Number(process.env.GITHUB_RUN_NUMBER);
-            fs.writeFileSync("app.json", JSON.stringify(config, null, 2));
-          '
+          # The build's own version code and label (app.config.js): the run number only ever rises, so each
+          # APK installs as an update over the one before, and the menu shows which build the phone runs.
+          # Set for the rest of the job: prebuild reads the version code, the Gradle build embeds the label.
+          {
+            echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER"
+            echo "BUILD_SHA=${GITHUB_SHA::7}"
+            echo "BUILD_AT=$(date -u '+%Y-%m-%d %H:%M UTC')"
+          } >> "$GITHUB_ENV"
 
       - name: Generate the native project
         run: npx expo prebuild --platform android --no-install --clean
@@ -103,12 +104,12 @@ jobs:
           FILE: ${{ steps.meta.outputs.file }}
         run: |
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
-          notes="Test build of \`${GITHUB_REF_NAME}\` at ${{ steps.meta.outputs.short }} (run ${GITHUB_RUN_NUMBER}, $(date -u '+%Y-%m-%d %H:%M UTC')).
+          notes="Test build of \`${GITHUB_REF_NAME}\` at ${{ steps.meta.outputs.short }} (build ${GITHUB_RUN_NUMBER}, $(date -u '+%Y-%m-%d %H:%M UTC')).
 
           Install on an Android phone (arm64): open this link on the phone, download, allow installing from the browser, and open.
           https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${FILE}
 
-          Each new build installs over the last one and keeps the saved game. Release build: no dev server needed, test ads only in development builds (none here until the real AdMob id is set), the shop shows \"store can't be reached\" outside Google Play."
+          Each new build installs over the last one and keeps the saved game; the last line of the menu (☰) says which build the phone runs. Release build: no dev server needed, test ads only in development builds (none here until the real AdMob id is set), the shop shows \"store can't be reached\" outside Google Play."
           gh release create "$TAG" "$FILE" --target "$GITHUB_SHA" --prerelease \
             --title "Android test build — ${GITHUB_REF_NAME} (${{ steps.meta.outputs.short }})" --notes "$notes"
           echo "### APK ready" >> "$GITHUB_STEP_SUMMARY"

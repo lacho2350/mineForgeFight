@@ -11,6 +11,9 @@ Essentials:
 - Node is installed via nvm only: run `source ~/.nvm/nvm.sh` in non-interactive shells.
 - Game logic lives in `src/game/` (pure TS, no React Native/Skia); rendering in `src/components/`.
 - The user's rule: tunnels/shafts never run side by side (one rock tile between them). Don't break it.
+- Every APK has a version code of its own (the android-apk run number) and says which build it is on the
+  menu's last line ("build 67 · 4dc1c5f · 2026-12-11 15:20 UTC"; `app.config.js` over `app.json`,
+  `src/components/buildLabel.ts`). When the user says an update didn't show up, ask for that line.
 - The game autosaves (Zustand `persist` → `localStorage`, see `src/game/save.ts`); give new state a default.
 
 ## Expo has changed — do not trust your training data
