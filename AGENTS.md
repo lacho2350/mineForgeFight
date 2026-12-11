@@ -27,8 +27,9 @@ Pushes to `main` and `release-prep` run the typecheck, lint and tests on GitHub,
 if they all pass (`.github/workflows/checks.yml`). After pushing, watch the result with
 `scripts/ci-watch.sh <commit> <branch>` (line by line, e.g. with a monitor; `OUT_DIR=` sets where the APK lands):
 
-- `APK READY <path>` → **send that file to the chat as a downloadable attachment** (the file tool, not just the
-  link), with a one-line caption of what's in the build.
+- `APK READY <link> · file <path>` → **after every build, post the APK's download link in the chat** (the fixed
+  release link it prints, with the commit and a line on what's in the build), and send the file too as a
+  downloadable attachment.
 - `CHECKS FAILED` / `APK FAILED` → tell the user in the chat what broke (the `ERROR` lines), fix it, push again
   and watch the new push.
 - `CANCELLED` → a newer push took over; watch that one instead.

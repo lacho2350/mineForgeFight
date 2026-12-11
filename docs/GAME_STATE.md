@@ -909,10 +909,10 @@ src/
   Run it by hand from the Actions tab (`workflow_dispatch`, skips the checks) for any other branch.
   **After a push, `scripts/ci-watch.sh [commit] [branch]`** waits for that push's `checks` run and prints one
   line per outcome — `CHECKS FAILED` with an `ERROR <file> <line> <title> :: <message>` per failing test, lint
-  error or type error; `CHECKS PASSED — building the APK`; `APK READY <path>` once the APK is published and
-  downloaded (to `$OUT_DIR`); `APK FAILED` with Gradle's error; `CANCELLED` when a newer push took over — and
-  exits 0/1/2. An agent watches it line by line: errors → fix and push again; APK READY → hand the file to the
-  user. Needs `gh` signed in (the REST API; GraphQL isn't available from Claude's cloud sessions). **Gotcha**: with
+  error or type error; `CHECKS PASSED — building the APK`; `APK READY <link> · file <path>` once the APK is
+  published and downloaded (to `$OUT_DIR`) — the link is posted in the chat after every build; `APK FAILED` with Gradle's error; `CANCELLED` when a newer push took over — and
+  exits 0/1/2. An agent watches it line by line: errors → fix and push again; APK READY → post the download
+  link in the chat and send the file. Needs `gh` signed in (the REST API; GraphQL isn't available from Claude's cloud sessions). **Gotcha**: with
   react-native-google-mobile-ads 17.2 every Android build (CI or `npx expo run:android`) fails in Gradle
   with "Cannot get property 'googleMobileAdsJson'" unless built with `-PRNGMA_ANDROID_BACKEND=classic` (the
   CI passes it); 17.3.0 fixes it — `npx expo install react-native-google-mobile-ads` on the computer.
