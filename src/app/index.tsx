@@ -45,6 +45,7 @@ import Victory from '../components/Victory';
 import { CAMPAIGN_BATTLES, CAMPAIGN_STAGES, nextStage } from '../game/campaign';
 import ShopPanel from '../components/ShopPanel';
 import { adBreak } from '../components/ads';
+import { buildLabel } from '../components/buildLabel';
 import { warmMine } from '../components/mineWarmup';
 import { Toast, ToolButton } from '../components/Toolbar';
 import StockpileTable from '../components/StockpileTable';
@@ -1159,6 +1160,7 @@ function Menu({ game, workforce, onPrologue, onVictory }: { game: GameState; wor
       {game.campaign.victory && <GameButton label="THE VICTORY" detail="the epilogue: how the war was won" onPress={onVictory} secondary />}
       <NewGamePanel current={game.difficulty} onStart={game.resetGame} />
       <Text style={styles.footer}>DIG BELOW. BUILD ABOVE. · PROGRESS SAVES AUTOMATICALLY</Text>
+      <Text style={styles.footer}>{buildLabel()}</Text>
     </>
   );
 }
