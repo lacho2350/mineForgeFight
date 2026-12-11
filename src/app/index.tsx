@@ -82,6 +82,8 @@ function stepsBetween(from: Spot, to: Spot): Spot[] {
   return steps;
 }
 
+/** Stores that open in a half-screen panel, the map above showing their goods stacked inside. */
+const STORE_VIEWS = ['warehouse', 'granary', 'armory'] as const;
 const clock = (seconds: number) => `${String(Math.floor(Math.max(0, seconds) / 60))}:${String(Math.max(0, seconds) % 60).padStart(2, '0')}`;
 
 /** Tells whether a road runs over a tile (buildings can't stand on roads). */
@@ -106,6 +108,8 @@ export default function StrongholdScreen() {
   const strokeRef = useRef<Spot[]>([]);
   const [hudHeight, setHudHeight] = useState(110);
   const [barHeight, setBarHeight] = useState(70);
+  // The half-screen panel's height, while a store is open (its insides show on the map above it).
+  const [halfHeight, setHalfHeight] = useState(0);
   const workforce = workforceOf(game);
   const techReady = techsReady(game);
   const moored = game.barges.filter((barge) => isMoored(barge, game.elapsedSeconds)).length;
@@ -264,6 +268,9 @@ export default function StrongholdScreen() {
     game.placeBuilding(placing.id, { x: placing.x, y: placing.y });
     if (useGameStore.getState().placements[placing.id]) setPlacing(null);
   };
+  // A built store tapped (warehouse, granary, armory): its panel takes half the screen and the map above
+  // centres on the building, drawn see-through with its goods stacked inside (GameSceneCanvas).
+  const storeOpen = popup?.kind === 'building' && (STORE_VIEWS as readonly string[]).includes(popup.id) && game.buildings[popup.id] > 0 && !!game.placements[popup.id] ? popup.id : null;
   // Only live raids show over the map; the last battle's result is in the menu.
   const showRaid = !!game.raid || game.battle?.status === 'active';
   const hireable = hireableNow(game, workforce);
@@ -288,7 +295,8 @@ export default function StrongholdScreen() {
         onTapGround={tapGround}
         active={focused}
         insetTop={hudHeight}
-        insetBottom={barHeight}
+        insetBottom={storeOpen && halfHeight > 0 ? halfHeight : barHeight}
+        focus={storeOpen}
       />
 
       {/* Top: resources, peasants, the raid clock */}
@@ -364,6 +372,8 @@ export default function StrongholdScreen() {
           title={BUILDING_INFO[popup.id].name}
           subtitle={`LEVEL ${String(game.buildings[popup.id])} / ${String(MAX_BUILDING_LEVEL)}`}
           onClose={close}
+          half={!!storeOpen}
+          onHeight={storeOpen ? setHalfHeight : undefined}
         >
           <BuildingDetail
             game={game}

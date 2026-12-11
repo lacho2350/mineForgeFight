@@ -5,7 +5,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // A pop-up panel over the map: slides up from the bottom, scrolls if it's long, and closes from the
 // ✕, a tap on the dimmed map behind it, or Android's Back (which would otherwise leave the game).
-export default function Sheet({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode }) {
+// `half`: the panel takes the bottom half of the screen and the map above stays clear and live (no
+// dimming; pan, zoom or tap another building), e.g. to show a store's insides; `onHeight` reports the
+// panel's height so the map can keep its subject above it.
+export default function Sheet({
+  title,
+  subtitle,
+  onClose,
+  children,
+  half = false,
+  onHeight,
+}: {
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  children: ReactNode;
+  half?: boolean;
+  onHeight?: (height: number) => void;
+}) {
   const insets = useSafeAreaInsets();
   // The latest `onClose` (a new function on every render), so Back is listened for once.
   const close = useRef(onClose);
@@ -21,13 +38,16 @@ export default function Sheet({ title, subtitle, onClose, children }: { title: s
   }, []);
   return (
     <View style={[StyleSheet.absoluteFill, { pointerEvents: 'box-none' }]}>
-      <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={StyleSheet.absoluteFill}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.backdrop} />
-      </Animated.View>
+      {!half && (
+        <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={StyleSheet.absoluteFill}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.backdrop} />
+        </Animated.View>
+      )}
       <Animated.View
         entering={SlideInDown.duration(220)}
         exiting={SlideOutDown.duration(180)}
-        style={[styles.panel, { paddingBottom: insets.bottom + 12 }]}
+        style={[styles.panel, half && styles.half, { paddingBottom: insets.bottom + 12 }]}
+        onLayout={onHeight ? (event) => onHeight(event.nativeEvent.layout.height) : undefined}
       >
         <View style={styles.header}>
           <View style={styles.titles}>
@@ -61,6 +81,7 @@ const styles = StyleSheet.create({
     borderColor: '#4a5240',
     backgroundColor: '#141813',
   },
+  half: { height: '50%', maxHeight: '50%' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, borderBottomWidth: 1, borderColor: '#2f352d' },
   titles: { flex: 1, gap: 3 },
   title: { color: '#f0ead8', fontFamily: 'Georgia', fontSize: 20, fontWeight: 'bold' },

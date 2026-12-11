@@ -232,6 +232,14 @@ game, and starts the 1-second simulation (`startSimulation()`).
   2026-10-17; the old always-visible `Piles` are gone): tapped, it and what's in front of it go see-through and
   its floor shows six squares (two per food, a near-square grid — `floorOf` cuts any store's floor): fish in
   barrels, apples heaped, mutton in crates, filling against `granaryCapacity`.
+  **So does the armory** (since 2026-12-11): one square per gear or part (`ITEM_IDS`, `ARMORY_GOODS`), weapons
+  stood in racks, bars stacked, gunpowder in kegs, bombs heaped, the precious things in chests; with no cap,
+  `ARMORY_FULL` (10) of an item fills its square. `Stockpile` takes any `goods` (`resourceGoods` for the stores),
+  and `stockpileSteps(amounts, capacity, slotsPer)`.
+  **Tapping any of the three opens a half-screen panel** (`Sheet half`, `STORE_VIEWS` in index.tsx): the panel
+  takes the bottom half, the map above stays live (no dimming: pan, zoom, tap another building) and
+  `CityView focus` glides the camera to centre the building between the HUD and the panel, zoomed to fill
+  that space.
   **Goods carried one by one** (`peasants.tsx`): every peasant's load is a sprite of the goods themselves —
   a sack in the resource's colour (lit, tied at the top), a bundle of logs, a basket of fish or apples —
   one cell per resource (`loadCell`); the haulers between the mine and the warehouse carry what the mine

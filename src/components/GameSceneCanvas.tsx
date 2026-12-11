@@ -11,6 +11,7 @@ import { raidSide, type RaidParty } from '../game/raids';
 import type { Roads } from '../game/roads';
 import { rocksLeft } from '../game/rocks';
 import type { Trap } from '../game/traps';
+import { ITEM_IDS } from '../game/items';
 import { FOOD_RESOURCES, MINE_RESOURCES, RESOURCES } from '../game/resources';
 import { fellingStand, forestLook } from '../game/forest';
 import { FISHERY_IDS, PASTURE_IDS } from '../game/farms';
@@ -61,7 +62,7 @@ import { FishingBoats } from './stronghold/boats';
 import { fishingBoat } from '../game/boats';
 import { Housewives } from './stronghold/housewives';
 import { PeasantAtlas } from './stronghold/peasants';
-import { SLOTS_PER_RESOURCE, Stockpile, stockpilePlot, stockpileSteps } from './stronghold/stockpile';
+import { ARMORY_FULL, ARMORY_GOODS, SLOTS_PER_RESOURCE, Stockpile, resourceGoods, stockpilePlot, stockpileSteps } from './stronghold/stockpile';
 import { useScenePicture, useStillImage } from './stronghold/stillImage';
 
 export type GameSceneProps = {
@@ -89,6 +90,8 @@ const STILL_SCALE = Math.min(1.6, PixelRatio.get() * 1.25);
 /** Parade companies change look in steps (like the stockpiles), so ordinary ticks don't redraw the castle. */
 /** The warehouse's piles: everything but food, which the granary keeps. */
 const STORE_RESOURCES = RESOURCES.filter((resource) => !FOOD_RESOURCES.includes(resource));
+const WAREHOUSE_GOODS = resourceGoods(STORE_RESOURCES);
+const GRANARY_GOODS = resourceGoods(FOOD_RESOURCES);
 
 const figuresFor = (count: number) => (count <= 0 ? 0 : count >= 30 ? 3 : count >= 10 ? 2 : 1);
 /** How faint a see-through building is drawn. */
@@ -147,9 +150,11 @@ function GameSceneCanvas({ width, height, camX, camY, zoom, selected, ghost, act
   const transform = useDerivedValue(() => [{ scale: zoom.get() }, { translateX: -camX.get() }, { translateY: -camY.get() }]);
 
   // What the stores show, in steps: the warehouse's stockpile squares, the granary's.
-  const stockpile = stockpileSteps(STORE_RESOURCES, warehouse, warehouseCapacity);
+  const stockpile = stockpileSteps(STORE_RESOURCES.map((resource) => warehouse[resource]), warehouseCapacity);
   const granaryCapacity = buildingStats(buildings).granaryCapacity;
-  const foodStock = stockpileSteps(FOOD_RESOURCES, warehouse, granaryCapacity);
+  const foodStock = stockpileSteps(FOOD_RESOURCES.map((food) => warehouse[food]), granaryCapacity);
+  // The armory's gear and parts, one square each (`ARMORY_FULL` of an item fills its square).
+  const armoryStock = useGameSlice((state) => stockpileSteps(ITEM_IDS.map((item) => state.items[item]), ARMORY_FULL, 1), active);
   // Stores with no room left: their carts and carriers stay home.
   const full = [...(warehouse.wood >= warehouseCapacity ? ['wood'] : []), ...FOOD_RESOURCES.filter((food) => warehouse[food] >= granaryCapacity)].join(',');
   const parade = ARMY_UNITS.map((unit) => figuresFor(army[unit]));
@@ -158,6 +163,7 @@ function GameSceneCanvas({ width, height, camX, camY, zoom, selected, ghost, act
   const raiders = raid ? { party: raid.party, side: raidSide(raid.number), atGate } : null;
   const warehousePlot = plotOf('warehouse', placements);
   const granaryPlot = plotOf('granary', placements);
+  const armoryPlot = plotOf('armory', placements);
   const selectedPlot = selected ? plotOf(selected, placements) : null;
   // See-through buildings, Stronghold-style: whatever stands in front of the tapped building, the
   // warehouse's stockpile or the building being placed — and would hide it — is left out of the castle
@@ -169,13 +175,20 @@ function GameSceneCanvas({ width, height, camX, camY, zoom, selected, ghost, act
     if (ghostPlot) watched.push(watch(ghostPlot));
     // A store tapped (the warehouse, the granary): it goes see-through itself, and so does anything in
     // front of its stockpile.
-    const store = selected === 'warehouse' ? { plot: warehousePlot, slots: STORE_RESOURCES.length } : selected === 'granary' ? { plot: granaryPlot, slots: FOOD_RESOURCES.length } : null;
+    const store =
+      selected === 'warehouse'
+        ? { plot: warehousePlot, slots: STORE_RESOURCES.length * SLOTS_PER_RESOURCE }
+        : selected === 'granary'
+          ? { plot: granaryPlot, slots: FOOD_RESOURCES.length * SLOTS_PER_RESOURCE }
+          : selected === 'armory'
+            ? { plot: armoryPlot, slots: ITEM_IDS.length }
+            : null;
     const open = store?.plot && selected && buildings[selected] > 0 ? store.plot : null;
-    if (open) watched.push(watch(stockpilePlot(open, (store?.slots ?? 0) * SLOTS_PER_RESOURCE)));
+    if (open) watched.push(watch(stockpilePlot(open, store?.slots ?? 0)));
     const faded: BuildingId[] = fadedBuildings(buildings, placements, watched);
     if (open && selected && !faded.includes(selected)) faded.push(selected);
     return faded.sort();
-  }, [buildings, placements, selected, selectedPlot, ghostPlot, warehousePlot, granaryPlot]);
+  }, [buildings, placements, selected, selectedPlot, ghostPlot, warehousePlot, granaryPlot, armoryPlot]);
   const key = JSON.stringify([buildings, placements, roads, clearedRocks.length, traps, parade, building, raiders, faded]);
   // In two layers, each drawn in a step of its own: the ground, then everything standing on it.
   const still = useStillImage(key, STILL_SCALE, active, () => [
@@ -214,8 +227,9 @@ function GameSceneCanvas({ width, height, camX, camY, zoom, selected, ghost, act
       </Canvas>
       <Canvas style={styles.over}>
         <Group transform={transform}>
-          {selected === 'warehouse' && warehousePlot && buildings.warehouse > 0 && <Stockpile resources={STORE_RESOURCES} steps={stockpile} plot={warehousePlot} />}
-          {selected === 'granary' && granaryPlot && buildings.granary > 0 && <Stockpile resources={FOOD_RESOURCES} steps={foodStock} plot={granaryPlot} />}
+          {selected === 'warehouse' && warehousePlot && buildings.warehouse > 0 && <Stockpile goods={WAREHOUSE_GOODS} steps={stockpile} plot={warehousePlot} />}
+          {selected === 'granary' && granaryPlot && buildings.granary > 0 && <Stockpile goods={GRANARY_GOODS} steps={foodStock} plot={granaryPlot} />}
+          {selected === 'armory' && armoryPlot && buildings.armory > 0 && <Stockpile goods={ARMORY_GOODS} steps={armoryStock} plot={armoryPlot} slotsPer={1} />}
           {fadedPicture && fadedClip && (
             <Group clip={fadedClip} layer={<Paint opacity={FADED_OPACITY} />}>
               <Picture picture={fadedPicture} />

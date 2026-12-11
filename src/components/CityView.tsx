@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector, MouseButton } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { BuildingId } from '../game/buildings';
 import type { Placements } from '../game/cityMap';
@@ -63,6 +63,8 @@ type Props = {
   /** Space covered by the bars at the top and bottom, kept clear when the camera stops at the map's edge. */
   insetTop: number;
   insetBottom: number;
+  /** A building to bring into view: the camera glides to centre it in the space between the insets, zoomed to fill it. */
+  focus?: BuildingId | null;
 };
 
 // The castle map, full screen: drag to pan, pinch / mouse wheel / the +/− buttons to zoom, tap a
@@ -85,6 +87,7 @@ function CityView({
   active,
   insetTop,
   insetBottom,
+  focus = null,
 }: Props) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const camX = useSharedValue(0);
@@ -97,15 +100,24 @@ function CityView({
   const bottom = useSharedValue(insetBottom);
 
   // Keep the map on screen: where it's smaller than the view, centre it in the space between the bars.
-  const settle = (x: number, y: number, z: number) => {
+  const kept = (x: number, y: number, z: number) => {
     'worklet';
     const nextZoom = clamp(z, minZoom.get(), MAX_ZOOM);
-    zoom.set(nextZoom);
     const w = viewW.get() / nextZoom;
-    camX.set(w >= SCENE_WIDTH ? (SCENE_WIDTH - w) / 2 : clamp(x, 0, SCENE_WIDTH - w));
     const bandTop = top.get() / nextZoom;
     const bandBottom = (viewH.get() - bottom.get()) / nextZoom;
-    camY.set(bandBottom - bandTop >= SCENE_HEIGHT ? SCENE_HEIGHT / 2 - (bandTop + bandBottom) / 2 : clamp(y, -bandTop, SCENE_HEIGHT - bandBottom));
+    return {
+      z: nextZoom,
+      x: w >= SCENE_WIDTH ? (SCENE_WIDTH - w) / 2 : clamp(x, 0, SCENE_WIDTH - w),
+      y: bandBottom - bandTop >= SCENE_HEIGHT ? SCENE_HEIGHT / 2 - (bandTop + bandBottom) / 2 : clamp(y, -bandTop, SCENE_HEIGHT - bandBottom),
+    };
+  };
+  const settle = (x: number, y: number, z: number) => {
+    'worklet';
+    const at = kept(x, y, z);
+    zoom.set(at.z);
+    camX.set(at.x);
+    camY.set(at.y);
   };
   const zoomAround = (fx: number, fy: number, factor: number) => {
     'worklet';
@@ -123,6 +135,28 @@ function CityView({
     top.set(insetTop);
     bottom.set(insetBottom);
   }, [insetTop, insetBottom, top, bottom]);
+
+  // A building to show (a store opened in a half-screen panel): glide to centre it between the insets,
+  // zoomed so it fills most of that space. Runs again when the insets change (the panel's height arrives
+  // after it opens), not while the player pans.
+  const focusPlot = focus ? plotOf(focus, placements) : null;
+  const focusKey = focusPlot ? `${focus ?? ''}:${String(focusPlot.x)},${String(focusPlot.y)}` : '';
+  useEffect(() => {
+    if (!focusPlot || size.width <= 0 || size.height <= 0) return;
+    const band = Math.max(1, size.height - insetTop - insetBottom);
+    const centre = iso(focusPlot.x + focusPlot.w / 2, focusPlot.y + focusPlot.d / 2, focusPlot.tall / 3);
+    const wide = (focusPlot.w + focusPlot.d) * TILE_HW;
+    const tall = (focusPlot.w + focusPlot.d) * TILE_HH + focusPlot.tall;
+    const z = Math.min((size.width * 0.75) / wide, (band * 0.8) / tall);
+    const nextZoom = clamp(z, minZoom.get(), MAX_ZOOM);
+    const at = kept(centre.x - size.width / 2 / nextZoom, centre.y - (insetTop + band / 2) / nextZoom, nextZoom);
+    const glide = { duration: 380, easing: Easing.out(Easing.cubic) };
+    zoom.set(withTiming(at.z, glide));
+    camX.set(withTiming(at.x, glide));
+    camY.set(withTiming(at.y, glide));
+    // focusPlot is read through focusKey; the shared values and `kept` are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey, size.width, size.height, insetTop, insetBottom]);
 
   // First layout: zoom to fill the screen between the bars, with the castle in the middle.
   const onLayout = (event: LayoutChangeEvent) => {
