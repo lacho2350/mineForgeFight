@@ -16,7 +16,7 @@ import { FOODS, isFishery, isPasture } from '../game/farms';
 import { isWoodcutter } from '../game/woodcutters';
 import { MAX_HAPPINESS, moodDrift, moodFactors, moodWord, workPaceAt } from '../game/happiness';
 import { TAX_INFO, TAX_RATES, type TaxRate } from '../game/taxes';
-import { DEFAULT_SPOTS, FOOTPRINTS, MAP_SIZE, SIDE_NAMES, buildSpots, coveredTiles, doorSide, doorText, doorTiles, isOpenGround, onMainRoad, isPlaceable, nearestFreeSpot, needsRoad, placementProblem, sidesOf, tileKey, zoneAt, type Spot } from '../game/cityMap';
+import { DEFAULT_SPOTS, FOOTPRINTS, MAP_SIZE, SIDE_NAMES, buildSpots, coveredTiles, doorSide, doorText, doorTiles, isOpenGround, onMainRoad, isPlaceable, nearestFreeSpot, needsRoad, placementProblem, sidesOf, spotOf, tileKey, zoneAt, type Spot } from '../game/cityMap';
 import { GROUND_SPEED, ROAD_INFO, ROAD_KINDS, accessRoads, haulFactor, roadProblem, type RoadKind, type Roads } from '../game/roads';
 import { CLEAR_CREW, ROCK_INFO, rockAt, rockyTest, rocksLeft } from '../game/rocks';
 import { BOAT_INFO, fishingBoat, nextBoat } from '../game/boats';
@@ -271,7 +271,7 @@ export default function StrongholdScreen() {
   };
   // A built store tapped (warehouse, granary, armory): its panel takes half the screen and the map above
   // centres on the building, drawn see-through with its goods stacked inside (GameSceneCanvas).
-  const storeOpen = popup?.kind === 'building' && (STORE_VIEWS as readonly string[]).includes(popup.id) && game.buildings[popup.id] > 0 && !!game.placements[popup.id] ? popup.id : null;
+  const storeOpen = popup?.kind === 'building' && (STORE_VIEWS as readonly string[]).includes(popup.id) && game.buildings[popup.id] > 0 && !!spotOf(popup.id, game.placements) ? popup.id : null;
   // Only live raids show over the map; the last battle's result is in the menu.
   const showRaid = !!game.raid || game.battle?.status === 'active';
   const hireable = hireableNow(game, workforce);
